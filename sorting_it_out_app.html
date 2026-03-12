@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sorting It Out</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#0f172a;color:white;margin:0;text-align:center}
+header{font-size:2.7rem;font-weight:bold;padding:18px}
+.topControls{margin-bottom:10px}
+button,input{padding:8px 12px;margin:4px;border-radius:10px;border:none;font-size:14px}
+button{cursor:pointer}
+
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;padding:10px;width:95%;margin:auto}
+.panel{background:#111827;border-radius:16px;padding:10px 10px 20px 10px;box-shadow:0 10px 20px rgba(0,0,0,0.4);position:relative;width:100%;height:100%}
+.panelTitle{font-weight:bold;margin-bottom:6px}
+
+.array{display:flex;align-items:flex-end;height:60vh;width:100%;border-radius:8px;justify-content:center}
+.bar{width:8px;margin:1px;background:#38bdf8;transition:height .15s linear, transform .15s}
+.active{background:#f59e0b}
+.swap{background:#ef4444}
+.pivot{background:#a855f7}
+.sorted{background:#22c55e}
+
+.complexity{position:absolute;bottom:8px;right:10px;background:#1f2937;padding:6px 8px;border-radius:8px;font-size:11px;text-align:left}
+.counterBox{position:absolute;top:8px;right:10px;background:#1f2937;padding:6px 8px;border-radius:8px;font-size:11px;text-align:left}
+
+.footer{margin:10px;font-size:14px}
+
+.algos{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+
+</style>
+</head>
+<body>
+
+<header>Sorting It Out</header>
+
+<div class="topControls">
+<label>Number of values:</label>
+<input id="size" type="number" value="25" min="5" max="120">
+<button onclick="generateArrays()">Generate Sequence</button>
+
+<button onclick="start()">Start</button>
+<button onclick="pause()">Pause</button>
+<button onclick="restart()">Restart</button>
+<button onclick="slow()">Slow</button>
+<button onclick="fast()">Fast</button>
+</div>
+
+<div class="algos">
+<label><input type="checkbox" value="merge" checked> Merge Sort</label>
+<label><input type="checkbox" value="insertion" checked> Insertion Sort</label>
+<label><input type="checkbox" value="quick" checked> Quick Sort</label>
+<label><input type="checkbox" value="radix"> Radix Sort</label>
+</div>
+
+<div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:6px">
+<div style="display:flex;align-items:center;gap:6px;background:#1f2937;padding:6px 10px;border-radius:8px"><div style="width:12px;height:12px;background:#38bdf8"></div>Unsorted</div>
+<div style="display:flex;align-items:center;gap:6px;background:#1f2937;padding:6px 10px;border-radius:8px"><div style="width:12px;height:12px;background:#f59e0b"></div>Comparison</div>
+<div style="display:flex;align-items:center;gap:6px;background:#1f2937;padding:6px 10px;border-radius:8px"><div style="width:12px;height:12px;background:#ef4444"></div>Swap / Write</div>
+<div style="display:flex;align-items:center;gap:6px;background:#1f2937;padding:6px 10px;border-radius:8px"><div style="width:12px;height:12px;background:#a855f7"></div>Pivot</div>
+<div style="display:flex;align-items:center;gap:6px;background:#1f2937;padding:6px 10px;border-radius:8px"><div style="width:12px;height:12px;background:#22c55e"></div>Sorted</div>
+</div>
+
+<div class="board" id="board"></div>
+
+<div class="footer">Execution Times: <span id="times"></span></div>
+
+<script>
+let baseArray=[]
+let arrays={}
+let counters={}
+let delay=120
+let paused=false
+let running=false
+
+const complexities={
+merge:`Best: O(n log n)\nAvg: O(n log n)\nWorst: O(n log n)`,
+insertion:`Best: O(n)\nAvg: O(n²)\nWorst: O(n²)`,
+quick:`Best: O(n log n)\nAvg: O(n log n)\nWorst: O(n²)`,
+radix:`Best: O(nk)\nAvg: O(nk)\nWorst: O(nk)`
+}
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+async function step(){while(paused) await sleep(50); await sleep(delay)}
+
+function selectedAlgorithms(){
+let boxes=document.querySelectorAll('.algos input:checked')
+return [...boxes].map(b=>b.value)
+}
+
+function generateArrays(){
+let n=parseInt(size.value)
+baseArray=[]
+for(let i=0;i<n;i++) baseArray.push(Math.floor(Math.random()*900)+10)
+renderPanels()
+}
+
+function renderPanels(){
+board.innerHTML=""
+arrays={}
+ counters={}
+
+selectedAlgorithms().forEach(a=>{
+arrays[a]=[...baseArray]
+counters[a]={comparisons:0,swaps:0,writes:0}
+
+let panel=document.createElement('div')
+panel.className='panel'
+
+let title=document.createElement('div')
+title.className='panelTitle'
+title.innerText=a.toUpperCase()
+
+let arr=document.createElement('div')
+arr.className='array'
+arr.id='array_'+a
+
+let counter=document.createElement('div')
+counter.className='counterBox'
+counter.id='counter_'+a
+
+let box=document.createElement('div')
+box.className='complexity'
+box.innerText=complexities[a]
+
+panel.appendChild(title)
+panel.appendChild(arr)
+panel.appendChild(counter)
+panel.appendChild(box)
+
+board.appendChild(panel)
+
+updateCounters(a)
+draw(a)
+})
+}
+
+function updateCounters(a){
+let c=counters[a]
+document.getElementById('counter_'+a).innerText=
+`Comparisons: ${c.comparisons}\nSwaps: ${c.swaps}\nWrites: ${c.writes}`
+}
+
+function draw(algo,active=[],swap=[],pivot=[],sorted=false){
+let container=document.getElementById('array_'+algo)
+let arr=arrays[algo]
+container.innerHTML=""
+arr.forEach((v,i)=>{
+let b=document.createElement('div')
+b.className='bar'
+b.style.height=(v/4)+'px'
+if(active.includes(i)) b.classList.add('active')
+if(swap.includes(i)) b.classList.add('swap')
+if(pivot.includes(i)) b.classList.add('pivot')
+if(sorted) b.classList.add('sorted')
+container.appendChild(b)
+})
+}
+
+function pause(){paused=!paused}
+function slow(){delay*=1.7}
+function fast(){delay=Math.max(10,delay/1.7)}
+function restart(){renderPanels()}
+
+async function start(){
+if(running) return
+running=true
+
+let startTimes={},endTimes={}
+for(let a in arrays){startTimes[a]=performance.now()}
+
+let tasks=[]
+for(let a in arrays){
+if(a==='merge') tasks.push(mergeSort(a,0,arrays[a].length-1))
+if(a==='insertion') tasks.push(insertionSort(a))
+if(a==='quick') tasks.push(quickSort(a,0,arrays[a].length-1))
+if(a==='radix') tasks.push(radixSort(a))
+}
+
+await Promise.all(tasks)
+
+for(let a in arrays){endTimes[a]=performance.now()}
+
+let txt=""
+for(let a in arrays){txt+=`${a}: ${(endTimes[a]-startTimes[a]).toFixed(1)} ms  `}
+
+times.innerText=txt
+running=false
+}
+
+async function insertionSort(a){
+let arr=arrays[a]
+for(let i=1;i<arr.length;i++){
+let key=arr[i]
+let j=i-1
+while(j>=0){
+counters[a].comparisons++
+updateCounters(a)
+
+draw(a,[j,j+1])
+await step()
+
+if(arr[j]>key){
+arr[j+1]=arr[j]
+counters[a].swaps++; counters[a].writes++
+updateCounters(a)
+
+draw(a,[],[j,j+1])
+await step()
+
+j--
+}else break
+}
+arr[j+1]=key
+counters[a].writes++
+updateCounters(a)
+}
+draw(a,[],[],[],true)
+}
+
+async function mergeSort(a,l,r){
+if(l>=r) return
+let m=Math.floor((l+r)/2)
+await mergeSort(a,l,m)
+await mergeSort(a,m+1,r)
+await merge(a,l,m,r)
+}
+
+async function merge(a,l,m,r){
+let arr=arrays[a]
+let left=arr.slice(l,m+1)
+let right=arr.slice(m+1,r+1)
+let i=0,j=0,k=l
+
+while(i<left.length && j<right.length){
+counters[a].comparisons++
+updateCounters(a)
+
+draw(a,[k])
+await step()
+
+if(left[i]<=right[j]) arr[k]=left[i++]
+else arr[k]=right[j++]
+
+counters[a].writes++
+updateCounters(a)
+arrays[a]=arr
+
+draw(a,[],[k])
+await step()
+
+k++
+}
+
+while(i<left.length){arr[k]=left[i++];counters[a].writes++;updateCounters(a);draw(a,[],[k]);await step();k++}
+while(j<right.length){arr[k]=right[j++];counters[a].writes++;updateCounters(a);draw(a,[],[k]);await step();k++}
+}
+
+async function quickSort(a,l,r){
+if(l<r){
+let p=await partition(a,l,r)
+await quickSort(a,l,p-1)
+await quickSort(a,p+1,r)
+if(l===0 && r===arrays[a].length-1) draw(a,[],[],[],true)
+}
+}
+
+async function partition(a,l,r){
+let arr=arrays[a]
+let pivot=arr[r]
+let i=l-1
+
+for(let j=l;j<r;j++){
+counters[a].comparisons++
+updateCounters(a)
+
+draw(a,[j],[],[r])
+await step()
+
+if(arr[j]<pivot){
+i++
+[arr[i],arr[j]]=[arr[j],arr[i]]
+counters[a].swaps++; counters[a].writes+=2
+updateCounters(a)
+arrays[a]=arr
+
+draw(a,[i,j],[i,j],[r])
+await step()
+}
+}
+
+[arr[i+1],arr[r]]=[arr[r],arr[i+1]]
+counters[a].swaps++; counters[a].writes+=2
+updateCounters(a)
+arrays[a]=arr
+
+draw(a,[i+1],[i+1],[r])
+await step()
+
+return i+1
+}
+
+async function radixSort(a){
+let arr=arrays[a]
+let max=Math.max(...arr)
+for(let exp=1; Math.floor(max/exp)>0; exp*=10){
+let buckets=[[],[],[],[],[],[],[],[],[],[]]
+
+for(let i=0;i<arr.length;i++){
+let digit=Math.floor(arr[i]/exp)%10
+buckets[digit].push(arr[i])
+counters[a].writes++
+updateCounters(a)
+
+draw(a,[i])
+await step()
+}
+
+arr=[].concat(...buckets)
+arrays[a]=arr
+
+for(let i=0;i<arr.length;i++){
+draw(a,[],[i])
+await step()
+}
+}
+
+draw(a,[],[],[],true)
+}
+
+generateArrays()
+</script>
+
+</body>
+</html>
